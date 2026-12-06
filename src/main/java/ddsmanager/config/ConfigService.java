@@ -57,7 +57,7 @@ public final class ConfigService {
         comment(s, 2, "是否启用 DDS Local/Global 跨服聊天桥接", "Enable DDS Local/Global cross-server chat bridging"); value(s, 2, "bridgeChat", c.features.bridgeChat, true);
         comment(s, 2, "是否记录聊天日志", "Record chat logs"); value(s, 2, "chatLog", c.features.chatLog, true);
         comment(s, 2, "是否同步跨服 Tab 列表与 Presence 信息", "Synchronize cross-server tab lists and presence information"); value(s, 2, "syncTabList", c.features.syncTabList, true);
-        comment(s, 2, "是否广播玩家进服、离服和切服提示", "Broadcast player join, leave and server-switch notifications"); value(s, 2, "bridgeJoinLeave", c.features.bridgeJoinLeave, true);
+        comment(s, 2, "是否启用 DM 跨服切换箭头通知（兼容旧配置键 bridgeJoinLeave）", "Enable DM server-switch arrow notifications (legacy config key: bridgeJoinLeave)"); value(s, 2, "bridgeJoinLeave", c.features.bridgeJoinLeave, true);
         comment(s, 2, "是否同步 Xaero/VoxelMap 使用的世界标识", "Synchronize world identifiers used by Xaero/VoxelMap"); value(s, 2, "minimapWorldSync", c.features.minimapWorldSync, true);
         comment(s, 2, "是否允许通过 Velocity 权限节点授予服务器访问权限", "Allow Velocity permission nodes to grant server access"); value(s, 2, "permissionBasedAccess", c.features.permissionBasedAccess, false); line(s, 1, "},");
 
@@ -70,6 +70,13 @@ public final class ConfigService {
         comment(s, 1, "连接路由设置", "Connection routing settings"); line(s, 1, "\"routing\": {");
         comment(s, 2, "是否尊重 Velocity 首次选出的初始服务器", "Respect the initial server selected by Velocity"); value(s, 2, "respectInitialServer", c.routing.respectInitialServer, true);
         comment(s, 2, "无可用目标时使用的回退服务器名；留空表示不指定", "Fallback server name when no preferred target is available; empty means unset"); value(s, 2, "fallbackServer", c.routing.fallbackServer, false); line(s, 1, "},");
+
+        comment(s, 1, "跨服目标策略；可使用 /dds xtp <server> normal|spectator|off 设置", "Destination policy; use /dds xtp <server> normal|spectator|off"); line(s, 1, "\"crossServerTeleport\": {");
+        comment(s, 2, "跨服传送总开关；默认拒绝", "Master toggle for cross-server teleport; deny by default"); value(s, 2, "enabled", c.crossServerTeleport.enabled, true);
+        Map<String, String> policies = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        c.crossServerTeleport.destinations.forEach((name, policy) -> policies.put(name, policy.name()));
+        comment(s, 2, "目标服务器传送策略：NORMAL 普通 TP，SPECTATOR Camera TP；未配置不提供跨服传送", "NORMAL: regular TP; SPECTATOR: Camera TP; unlisted targets unavailable for XTP"); stringMap(s, 2, "destinations", policies, "服务器 %s 的传送策略", "Teleport policy for server %s", false);
+        line(s, 1, "},");
 
         comment(s, 1, "聊天设置；同服原生聊天保持子服原样，DDS 不追加服务器标签", "Chat settings; native same-server chat stays unchanged without DDS server labels"); line(s, 1, "\"chat\": {");
         comment(s, 2, "新玩家默认聊天频道，可选 local 或 global", "Default chat channel for new players: local or global"); value(s, 2, "defaultChannel", c.chat.defaultChannel, false); line(s, 1, "},");
@@ -134,6 +141,12 @@ public final class ConfigService {
         if (c.features == null) w.add("$.features: 缺失或为 null，已恢复默认值");
         if (c.language == null) w.add("$.language: 缺失或为 null，已恢复默认值");
         if (c.routing == null) w.add("$.routing: 缺失或为 null，已恢复默认值");
+        if (c.crossServerTeleport == null) w.add("$.crossServerTeleport: 缺失或为 null，已恢复安全默认值");
+        else if (c.crossServerTeleport.destinations != null)
+            c.crossServerTeleport.destinations.forEach((name, policy) -> {
+                if (name == null || name.isBlank() || !name.equals(name.trim()) || name.length() > 64 || policy == null)
+                    w.add("$.crossServerTeleport.destinations: 存在非法或未知的目标服策略，已忽略");
+            });
         if (c.chat == null) w.add("$.chat: 缺失或为 null，已恢复默认值");
         else if (!"local".equalsIgnoreCase(c.chat.defaultChannel) && !"global".equalsIgnoreCase(c.chat.defaultChannel)) w.add("$.chat.defaultChannel: 只能是 local/global，已回退为 local");
         if (c.presence == null) w.add("$.presence: 缺失或为 null，已恢复默认值"); else validatePresence(c.presence, w);

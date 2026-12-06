@@ -40,6 +40,7 @@ public final class DdsCommand implements SimpleCommand {
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "status" -> status(invocation.source());
             case "server" -> server(invocation.source(), args);
+            case "xtp" -> xtp(invocation.source(), args);
             case "reload" -> reload(invocation.source());
             case "channel" -> channel(invocation.source(), args);
             case "seen" -> seen(invocation.source(), args);
@@ -62,6 +63,50 @@ public final class DdsCommand implements SimpleCommand {
                 "tasks", plugin.managementTasks().queuedTasks(), "logQueue", plugin.chatLog().queuedEntries(),
                 "logDropped", plugin.chatLog().droppedEntries(), "auditDropped", plugin.audit().droppedEntries()));
         source.sendMessage(i(source, "ban.status", "count", plugin.bans().size(), "healthy", plugin.bans().healthy()));
+    }
+
+    /** Proxy server names are authoritative; unlisted targets stay denied. */
+    private void xtp(CommandSource source, String[] args) {
+        if (!require(source, "dds-manager.xtp.manage")) return;
+        if (args.length == 1) {
+            source.sendMessage(Messages.info("/dds xtp <server> normal|spectator|off"));
+            for (String name : serverNames()) {
+                var policy = plugin.config().crossServerTeleport.policyFor(name);
+                source.sendMessage(Messages.info(name + ": " + (policy == ddsmanager.config.PluginConfig.CrossServerTeleport.Policy.DENY
+                        ? "off" : policy.name().toLowerCase(Locale.ROOT))));
+            }
+            return;
+        }
+        if (args.length != 3) {
+            source.sendMessage(Messages.info("Usage: /dds xtp <server> normal|spectator|off"));
+            return;
+        }
+        String server = findRegisteredServerName(args[1]);
+        if (server == null) {
+            source.sendMessage(Messages.error("Unknown Velocity server: " + args[1]));
+            return;
+        }
+        ddsmanager.config.PluginConfig.CrossServerTeleport.Policy policy;
+        try {
+            policy = "off".equalsIgnoreCase(args[2])
+                    ? ddsmanager.config.PluginConfig.CrossServerTeleport.Policy.DENY
+                    : ddsmanager.config.PluginConfig.CrossServerTeleport.Policy.valueOf(args[2].toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            source.sendMessage(Messages.error("Choose normal, spectator or off"));
+            return;
+        }
+        plugin.updateConfig(config -> {
+            if (policy == ddsmanager.config.PluginConfig.CrossServerTeleport.Policy.DENY)
+                config.crossServerTeleport.destinations.remove(server);
+            else config.crossServerTeleport.destinations.put(server, policy);
+            config.crossServerTeleport.enabled = !config.crossServerTeleport.destinations.isEmpty();
+        });
+        plugin.audit().record(source, "XTP_POLICY_SET", server + "=" + policy.name());
+        source.sendMessage(Messages.info("XTP " + server + ": "
+                + (policy == ddsmanager.config.PluginConfig.CrossServerTeleport.Policy.DENY ? "off"
+                   : policy.name().toLowerCase(Locale.ROOT))
+                + (policy == ddsmanager.config.PluginConfig.CrossServerTeleport.Policy.SPECTATOR
+                   ? " (Camera TP; normal server access required)" : "")));
     }
 
     private void server(CommandSource source, String[] args) {
@@ -585,6 +630,11 @@ public final class DdsCommand implements SimpleCommand {
     @Override public CompletableFuture<List<String>> suggestAsync(Invocation invocation) {
         CommandSource source = invocation.source(); String[] args = invocation.arguments();
         if (args.length <= 1) return completed(filter(rootSuggestions(source), args.length == 0 ? "" : args[0]));
+        if (args[0].equalsIgnoreCase("xtp") && has(source, "dds-manager.xtp.manage")) {
+            if (args.length == 2) return completed(filter(serverNames(), args[1]));
+            if (args.length == 3) return completed(filter(List.of("normal", "spectator", "off"), args[2]));
+            return completed(List.of());
+        }
         if (args[0].equalsIgnoreCase("channel") && args.length == 2) return completed(filter(List.of("local", "global"), args[1]));
         if (args[0].equalsIgnoreCase("seen") && args.length == 2) return completed(filter(visibleSeenPlayers(source), args[1]));
         if (args[0].equalsIgnoreCase("player") && args.length == 2 && has(source, "dds-manager.player.view")) return completed(filter(knownPlayers(), args[1]));
@@ -623,7 +673,7 @@ public final class DdsCommand implements SimpleCommand {
     }
 
     private List<String> rootSuggestions(CommandSource source) {
-        List<String> values = new ArrayList<>(); if (has(source, "dds-manager.status")) values.add("status"); if (has(source, "dds-manager.server.view")) values.add("server"); if (has(source, "dds-manager.reload")) values.add("reload"); values.add("channel"); values.add("seen"); if (has(source, "dds-manager.player.view")) values.add("player"); if (has(source, "dds-manager.broadcast")) values.add("alert"); if (!banActions(source).isEmpty()) values.add("ban"); if (!whitelistActions(source).isEmpty()) values.add("whitelist"); if (hasAny(source, "dds-manager.group.view", "dds-manager.group.manage")) values.add("group"); return values;
+        List<String> values = new ArrayList<>(); if (has(source, "dds-manager.status")) values.add("status"); if (has(source, "dds-manager.server.view")) values.add("server"); if (has(source, "dds-manager.xtp.manage")) values.add("xtp"); if (has(source, "dds-manager.reload")) values.add("reload"); values.add("channel"); values.add("seen"); if (has(source, "dds-manager.player.view")) values.add("player"); if (has(source, "dds-manager.broadcast")) values.add("alert"); if (!banActions(source).isEmpty()) values.add("ban"); if (!whitelistActions(source).isEmpty()) values.add("whitelist"); if (hasAny(source, "dds-manager.group.view", "dds-manager.group.manage")) values.add("group");  return values;
     }
     private List<String> banActions(CommandSource source) {
         List<String> values = new ArrayList<>(); if (hasAny(source, "dds-manager.ban.view", "dds-manager.ban.manage")) { values.add("list"); values.add("check"); } if (has(source, "dds-manager.ban.manage")) { values.add("add"); values.add("remove"); } return values;

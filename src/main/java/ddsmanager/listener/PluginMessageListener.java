@@ -7,5 +7,5 @@ import ddsmanager.DdsManagerPlugin;
 public final class PluginMessageListener {
     private final DdsManagerPlugin plugin;
     public PluginMessageListener(DdsManagerPlugin plugin) { this.plugin = plugin; }
-    @Subscribe public void onPluginMessage(PluginMessageEvent event) { plugin.minimap().handle(event); }
+    @Subscribe public void onPluginMessage(PluginMessageEvent event) { plugin.xtp().handle(event); plugin.minimap().handle(event); }
 }

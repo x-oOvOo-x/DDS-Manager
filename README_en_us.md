@@ -7,14 +7,40 @@ A management plugin for authenticated Java Edition Velocity networks.
 ## Features
 
 - UUID-based player profiles, built-in administrators, centralized `whitelist.json`, and per-server / server-group whitelists
-- Last Server, Local/Global chat (Global includes server tags), cross-server Tab, Join/Leave/Switch events, and `/seen`
-- Vanilla three-dimension presence without additional backend mods or RCON
+- Last Server, Local/Global chat (Global includes server tags), cross-server Tab, cross-server switch arrow notifications, and `/seen`
+- Vanilla three-dimension presence without additional backend mods or RCON for core features
+- `/xtp` cross-server teleport with regular and CDA Camera destination policies
 - Customizable server tags in Tab, optional dimension indicators, and vanilla-style ping bars
 - Xaero/VoxelMap world identity synchronization
 - Clickable chat components for whitelist pages, player details, server status, and more
 - Hover authorization sources, click-to-add/remove actions, and one-step confirmation for dangerous operations
 - Atomic JSON writes with backup recovery, asynchronous logging, and administrative auditing
 - Nine built-in languages with customizable translations; network-wide UUID bans with login enforcement
+
+## Cross-server Teleport (XTP)
+
+Use `/xtp <player>` to teleport to a real online player on the same Velocity network. XTP is disabled by default. Administrators configure a policy for each destination server. Install Carpet DDS Addition (CDA) with XTP v2 support on the destination Fabric server.
+
+```text
+/dds xtp
+/dds xtp creative normal
+/dds xtp survival spectator
+/dds xtp creative off
+```
+
+- `normal`: join the destination normally and perform a regular teleport.
+- `spectator`: join normally and use CDA Camera teleport; the destination must enable `commandCamera`. Use `/c` to restore position and game mode according to Camera behavior.
+- `off`: disable XTP to that destination without affecting ordinary server switching.
+
+Managing XTP requires `dds-manager.xtp.manage` or administrator access. Existing whitelist and server admission checks still apply. Unconfigured destinations are denied; failures never fall back to another teleport mode. If switching succeeds but teleporting fails, the player is not automatically returned to the source server. Suggestions contain eligible real online players, not backend fake players.
+
+Restrict backend access to the trusted Velocity proxy and configure protected player identity forwarding. XTP has no independent message signature. Compatible DDS Tweak Camera player selection can also use cross-server teleport.
+
+See the [XTP protocol and deployment notes](docs/CROSS_SERVER_TELEPORT_CONTRACT.md) (Chinese).
+
+## Chat and Logs
+
+DM adds only cross-server switch arrow notifications, without extra join or leave notices. Native backend notices are unaffected. Chat and audit logs use the proxy's local time in `yyyy-MM-dd HH:mm:ss` format.
 
 ## Tab Display
 

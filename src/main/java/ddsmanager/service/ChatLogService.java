@@ -3,7 +3,7 @@ package ddsmanager.service;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
-import java.time.*;
+import java.time.OffsetDateTime;
 
 public final class ChatLogService implements AutoCloseable {
     private final Path logDir;
@@ -17,7 +17,7 @@ public final class ChatLogService implements AutoCloseable {
     public void append(String server, String username, String channel, String message) {
         OffsetDateTime now = OffsetDateTime.now();
         String safe = clean(message);
-        String line = "[%s] [%s] [%s] <%s> %s%n".formatted(now, clean(server), clean(channel), clean(username), safe);
+        String line = "[%s] [%s] [%s] <%s> %s%n".formatted(now.format(LogTimestamp.FORMAT), clean(server), clean(channel), clean(username), safe);
         writer.append(logDir.resolve("chat-" + now.toLocalDate() + ".log"), line);
     }
 

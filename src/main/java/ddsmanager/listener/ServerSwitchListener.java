@@ -27,14 +27,21 @@ public final class ServerSwitchListener {
             profile.lastSeenEpochMs = System.currentTimeMillis(); plugin.players().markDirty(profile); plugin.minimap().sync(player, current);
         }
 
-        boolean bridge = plugin.config().features.bridgeJoinLeave;
-        if (bridge && previous.isBlank()) plugin.chatBridge().broadcastPresence(viewer ->
-                plugin.language().styled(viewer, "presence.join-prefix", "player", player.getUsername())
-                  .append(plugin.presence().switchBadge(viewer, current, plugin.switcher().command(current), NamedTextColor.YELLOW)), player);
-        else if (bridge && plugin.config().presence.showServerSwitches && !previous.equalsIgnoreCase(current))
-            plugin.chatBridge().broadcastPresence(viewer -> plugin.language().styled(viewer, "presence.switch-prefix", "player", player.getUsername())
-                  .append(plugin.presence().switchBadge(viewer, previous, plugin.switcher().command(previous), NamedTextColor.GRAY))
-                  .append(Component.text(" ▸ ", NamedTextColor.GRAY))
-                  .append(plugin.presence().switchBadge(viewer, current, plugin.switcher().command(current), NamedTextColor.GRAY)), player);
+        if (shouldBroadcastSwitch(plugin.config().features.bridgeJoinLeave,
+                plugin.config().presence.showServerSwitches, previous, current)) {
+            plugin.chatBridge().broadcastPresence(viewer ->
+                    plugin.language().styled(viewer, "presence.switch-prefix", "player", player.getUsername())
+                            .append(plugin.presence().switchBadge(viewer, previous, plugin.switcher().command(previous), NamedTextColor.GRAY))
+                            .append(Component.text(" ▸ ", NamedTextColor.GRAY))
+                            .append(plugin.presence().switchBadge(viewer, current, plugin.switcher().command(current), NamedTextColor.GRAY)), player);
+        }
+    }
+
+    static boolean shouldBroadcastSwitch(boolean notificationsEnabled, boolean showSwitches,
+                                         String previous, String current) {
+        return notificationsEnabled && showSwitches
+                && previous != null && !previous.isBlank()
+                && current != null && !current.isBlank()
+                && !previous.equalsIgnoreCase(current);
     }
 }

@@ -28,6 +28,27 @@ final class PluginConfigTest {
         c.presence.serverLabels.put(" survival ", " <gradient:#55ff55:#00ffaa><bold>◆ S</bold></gradient> "); c.presence.serverLabels.put("bad", "line\nbreak"); c.normalize();
         assertEquals("<gradient:#55ff55:#00ffaa><bold>◆ S</bold></gradient>", c.presence.serverLabel("SURVIVAL")); assertEquals("[C]", c.presence.serverLabel("creative")); assertFalse(c.presence.serverLabels.containsKey("bad"));
     }
+    @Test void xtpPoliciesDenyByDefaultAndDiscardInvalidEntries() {
+        PluginConfig c = new PluginConfig();
+        assertFalse(c.crossServerTeleport.enabled);
+        assertEquals(PluginConfig.CrossServerTeleport.Policy.DENY,
+                c.crossServerTeleport.policyFor("survival"));
+        c.crossServerTeleport.enabled = true;
+        c.crossServerTeleport.destinations = new LinkedHashMap<>();
+        c.crossServerTeleport.destinations.put("survival", PluginConfig.CrossServerTeleport.Policy.SPECTATOR);
+        c.crossServerTeleport.destinations.put("creative", PluginConfig.CrossServerTeleport.Policy.NORMAL);
+        c.crossServerTeleport.destinations.put(" invalid ", PluginConfig.CrossServerTeleport.Policy.NORMAL);
+        c.crossServerTeleport.destinations.put("missing-policy", null);
+        c.normalize();
+        assertEquals(PluginConfig.CrossServerTeleport.Policy.SPECTATOR,
+                c.crossServerTeleport.policyFor("SURVIVAL"));
+        assertEquals(PluginConfig.CrossServerTeleport.Policy.NORMAL,
+                c.crossServerTeleport.policyFor("CREATIVE"));
+        assertEquals(PluginConfig.CrossServerTeleport.Policy.DENY,
+                c.crossServerTeleport.policyFor("unregistered"));
+        assertEquals(2, c.crossServerTeleport.destinations.size());
+    }
+
     @Test void tabDisplayDefaultsUseCompactDimensionSymbol() {
         PluginConfig c = new PluginConfig(); assertTrue(c.presence.showServerInTabName && c.presence.showDimensionInTabName); assertEquals("⁑", c.presence.dimensionSymbol);
         c.presence.dimensionSymbol = " │ "; c.normalize(); assertEquals("│", c.presence.dimensionSymbol);

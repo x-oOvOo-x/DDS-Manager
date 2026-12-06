@@ -8,12 +8,14 @@ public final class PluginConfig {
     public int schemaVersion = 2;
     public Features features = new Features(); public Routing routing = new Routing(); public Chat chat = new Chat();
     public Presence presence = new Presence(); public Persistence persistence = new Persistence(); public Language language = new Language();
+    public CrossServerTeleport crossServerTeleport = new CrossServerTeleport();
     public Set<String> administrators = new ConcurrentSkipListSet<>(String.CASE_INSENSITIVE_ORDER);
     public Map<String, Set<String>> serverGroups = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
 
     public void normalize() {
         schemaVersion = 2; features = features == null ? new Features() : features; routing = routing == null ? new Routing() : routing;
         chat = chat == null ? new Chat() : chat; presence = presence == null ? new Presence() : presence; persistence = persistence == null ? new Persistence() : persistence; language = language == null ? new Language() : language;
+        crossServerTeleport = crossServerTeleport == null ? new CrossServerTeleport() : crossServerTeleport; crossServerTeleport.normalize();
         routing.fallbackServer = safe(routing.fallbackServer); chat.defaultChannel = normalizeChannel(chat.defaultChannel); presence.normalize(); language.normalize();
         persistence.flushIntervalSeconds = Math.max(1, persistence.flushIntervalSeconds); persistence.cacheMinutes = Math.max(1, persistence.cacheMinutes);
         Set<String> admins = new ConcurrentSkipListSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -79,6 +81,29 @@ public final class PluginConfig {
             dimensionSymbol = isValidDimensionSymbol(dimensionSymbol) ? dimensionSymbol.trim() : "⁑";
         }
         private static Map<String, String> defaultPrefixes() { Map<String, String> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER); map.put("survival", "S"); map.put("creative", "C"); map.put("mirror", "M"); return map; }
+    }
+
+    /**
+     * Explicit destination-server policy for future trusted /xtp handoffs.
+     * 跨服目标服策略为显式白名单，未知目标默认拒绝。
+     */
+    public static final class CrossServerTeleport {
+        public enum Policy { DENY, NORMAL, SPECTATOR }
+        public boolean enabled = false;
+        public Map<String, Policy> destinations = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+
+        public Policy policyFor(String serverName) {
+            return serverName == null ? Policy.DENY : destinations.getOrDefault(serverName, Policy.DENY);
+        }
+
+        private void normalize() {
+            Map<String, Policy> clean = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            if (destinations != null) destinations.forEach((server, policy) -> {
+                if (server != null && !server.isBlank() && server.equals(server.trim())
+                        && server.length() <= 64 && policy != null) clean.put(server, policy);
+            });
+            destinations = clean;
+        }
     }
 
     public static final class Persistence { public int flushIntervalSeconds = 5, cacheMinutes = 15; }

@@ -89,6 +89,53 @@ final class AccessServiceTest {
         assertFalse(service.canManage(serverOnly, "dds-manager.ban.manage"));
     }
 
+
+    @Test void xtpDestinationAccessUsesExistingWhitelistWithoutExtraCommandGrant() {
+        UUID uuid = UUID.randomUUID();
+        PluginConfig config = new PluginConfig();
+        config.features.whitelist = true;
+        config.serverGroups.put("builders", Set.of("creative"));
+        config.normalize();
+        AccessService access = new AccessService(() -> config);
+        Player player = player(uuid, Set.of());
+        PlayerProfile profile = profile(uuid);
+
+        assertFalse(access.canManage(player, "dds-manager.xtp"));
+        assertFalse(access.canManage(player, "dds-manager.xtp.manage"));
+        assertFalse(access.canAccess(player, profile, "creative"));
+
+        profile.accessScopes.add(AccessScopes.server("creative"));
+        assertTrue(access.canAccess(player, profile, "creative"));
+        assertFalse(access.canAccess(player, profile, "survival"));
+
+        profile.accessScopes.clear();
+        profile.accessScopes.add(AccessScopes.group("builders"));
+        assertTrue(access.canAccess(player, profile, "creative"));
+        assertFalse(access.canAccess(player, profile, "survival"));
+
+        profile.accessScopes.clear();
+        profile.accessScopes.add(AccessScopes.ALL);
+        assertTrue(access.canAccess(player, profile, "survival"));
+    }
+
+    @Test void xtpFollowsOpenWhitelistAndExistingPermissionBasedServerAccess() {
+        UUID uuid = UUID.randomUUID();
+        PluginConfig config = new PluginConfig();
+        config.features.whitelist = false;
+        AccessService access = new AccessService(() -> config);
+        Player ordinary = player(uuid, Set.of());
+
+        assertTrue(access.canAccess(ordinary, null, "creative"));
+        assertFalse(access.canManage(ordinary, "dds-manager.xtp.manage"));
+
+        config.features.whitelist = true;
+        assertFalse(access.canAccess(ordinary, null, "creative"));
+        Player authorized = player(uuid, Set.of("dds-manager.server.creative"));
+        assertTrue(access.canAccess(authorized, null, "creative"));
+        assertFalse(access.canAccess(authorized, null, "survival"));
+        assertFalse(access.canManage(authorized, "dds-manager.xtp.manage"));
+    }
+
     private static PlayerProfile profile(UUID uuid) {
         PlayerProfile profile = new PlayerProfile();
         profile.uuid = uuid.toString();
