@@ -13,6 +13,7 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import ddsmanager.command.DdsCommand;
+import ddsmanager.command.XtpCommand;
 import ddsmanager.config.*;
 import ddsmanager.data.*;
 import ddsmanager.listener.*;
@@ -37,6 +38,7 @@ public final class DdsManagerPlugin {
     private ChatLogService chatLog; private AuditLogService audit; private ManagementTaskService managementTasks;
     private ConfirmationService confirmations; private ChatBridgeService chatBridge; private TabSyncService tabSync;
     private MinimapWorldSyncService minimap; private NetworkPresenceService presence; private ServerSwitchService switcher;
+    private XtpService xtp;
     private WhitelistTransferService whitelistTransfer; private UnifiedWhitelistService unifiedWhitelist; private VelocityProtocolBridge protocol;
     private volatile String unifiedWhitelistStatus = "Not synchronized"; private volatile boolean unifiedWhitelistHealthy;
     private volatile UnifiedWhitelistService.SyncResult unifiedWhitelistReport;
@@ -59,9 +61,11 @@ public final class DdsManagerPlugin {
         chatBridge = new ChatBridgeService(proxy, sessions, this::config, presence, switcher); tabSync = new TabSyncService(proxy, this::config, presence, logger);
         minimap = new MinimapWorldSyncService(proxy, this::config, new MinimapWorldIdRegistry(dataDirectory, jsonStore, logger)); minimap.registerChannels();
         protocol = new VelocityProtocolBridge(this);
+        xtp = new XtpService(this); xtp.register();
         proxy.getEventManager().register(this, new ConnectionListener(this)); proxy.getEventManager().register(this, new ServerSwitchListener(this));
         proxy.getEventManager().register(this, new ChatListener(this)); proxy.getEventManager().register(this, new PluginMessageListener(this));
         CommandManager manager = proxy.getCommandManager(); manager.register(manager.metaBuilder("dds").plugin(this).build(), new DdsCommand(this));
+        manager.register(manager.metaBuilder("xtp").plugin(this).build(), new XtpCommand(this));
         schedulePersistence(); logger.debug("DDS Manager {} initialized with lightweight Velocity protocol presence", BuildInfo.VERSION);
     }
 
@@ -79,6 +83,7 @@ public final class DdsManagerPlugin {
         // Drain management work first: a queued reload may replace the persistence task or reattach protocol handlers.
         if (managementTasks != null) managementTasks.close();
         if (persistenceTask != null) { persistenceTask.cancel(); persistenceTask = null; }
+        if (xtp != null) xtp.close();
         if (protocol != null) protocol.close(); if (players != null) players.flushDirty();
         if (chatLog != null) chatLog.close(); if (audit != null) audit.close();
     }
@@ -120,6 +125,7 @@ public final class DdsManagerPlugin {
     public ChatLogService chatLog() { return chatLog; } public ChatBridgeService chatBridge() { return chatBridge; } public TabSyncService tabSync() { return tabSync; }
     public AuditLogService audit() { return audit; } public ManagementTaskService managementTasks() { return managementTasks; } public ConfirmationService confirmations() { return confirmations; }
     public MinimapWorldSyncService minimap() { return minimap; } public NetworkPresenceService presence() { return presence; } public ServerSwitchService switcher() { return switcher; }
+    public XtpService xtp() { return xtp; }
     public VelocityProtocolBridge protocol() { return protocol; } public WhitelistTransferService whitelistTransfer() { return whitelistTransfer; } public UnifiedWhitelistService unifiedWhitelist() { return unifiedWhitelist; }
     public int writeUnifiedWhitelist() throws IOException { int count = unifiedWhitelist.writeCurrent(config.chat.defaultChannel); unifiedWhitelistStatus = "Wrote " + count + " players"; unifiedWhitelistWritten = count; unifiedWhitelistFailure = null; unifiedWhitelistHealthy = true; return count; }
     public String unifiedWhitelistStatus() { return unifiedWhitelistStatus; } public boolean unifiedWhitelistHealthy() { return unifiedWhitelistHealthy; }

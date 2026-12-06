@@ -11,9 +11,6 @@ import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import ddsmanager.DdsManagerPlugin;
-import ddsmanager.util.Messages;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 
 public final class ConnectionListener {
     private final DdsManagerPlugin plugin;
@@ -86,15 +83,11 @@ public final class ConnectionListener {
     public void onDisconnect(DisconnectEvent event) {
         Player player = event.getPlayer();
         if (plugin.proxy().getPlayer(player.getUniqueId()).filter(current -> current != player).isPresent()) return;
+        plugin.xtp().disconnect(player);
         plugin.protocol().detach(player);
         plugin.sessions().remove(player).ifPresent(profile -> {
-            profile.lastSeenEpochMs = System.currentTimeMillis(); plugin.players().saveNow(profile);
-            player.getCurrentServer().ifPresent(connection -> {
-                if (!plugin.config().features.bridgeJoinLeave) return;
-                String server = connection.getServerInfo().getName();
-                plugin.chatBridge().broadcastPresence(viewer -> plugin.language().styled(viewer, "presence.leave-prefix", "player", player.getUsername())
-                        .append(plugin.presence().switchBadge(viewer, server, plugin.switcher().command(server), NamedTextColor.YELLOW)), player);
-            });
+            profile.lastSeenEpochMs = System.currentTimeMillis();
+            plugin.players().saveNow(profile);
         });
         plugin.presence().clear(player); plugin.switcher().clear(player); plugin.tabSync().removeSubject(player.getUniqueId()); plugin.tabSync().clearViewer(player);
     }

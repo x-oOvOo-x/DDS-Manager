@@ -24,7 +24,7 @@ public final class AuditLogService implements AutoCloseable {
 
     private void record(String actor, String action, String detail) {
         OffsetDateTime now = OffsetDateTime.now();
-        String line = "%s\t%s\t%s\t%s%n".formatted(now, clean(actor), clean(action), clean(detail));
+        String line = "%s\t%s\t%s\t%s%n".formatted(now.format(LogTimestamp.FORMAT), clean(actor), clean(action), clean(detail));
         writer.append(logDir.resolve("audit-" + now.toLocalDate() + ".log"), line);
     }
 

@@ -7,13 +7,39 @@
 ## 功能
 
 - UUID 玩家档案、内置管理员、统一 `whitelist.json`、分服/服务器组白名单
-- Last Server、Local/Global 聊天（Global 含服务器标签）、跨服 Tab、Join/Leave/Switch、`/seen`
-- 原版三维度 Presence；无需新增后端 Mod，也不使用 RCON
+- Last Server、Local/Global 聊天（Global 含服务器标签）、跨服 Tab、跨服切换箭头通知、`/seen`
+- 原版三维度 Presence；基础功能无需新增后端 Mod，也不使用 RCON
+- `/xtp` 跨服传送；目标服支持普通传送或 CDA Camera 传送
 - Tab 支持自定义服务器标签、可开关维度状态符号和原版 Ping 信号格
 - Xaero/VoxelMap 世界标识同步
 - 白名单分页、玩家详情、服务器状态等可点击聊天组件
 - Hover 授权来源、点击添加/移除、危险操作单次确认
 - JSON 原子写入与备份恢复、异步日志、管理审计
+
+## 跨服传送（XTP）
+
+`/xtp <玩家>` 可传送至同一 Velocity 群组中在线的真人玩家。XTP 默认关闭，需要管理员按目标服务器配置传送模式，并在目标 Fabric 子服安装支持 XTP v2 的 Carpet DDS Addition（CDA）。
+
+```text
+/dds xtp
+/dds xtp creative normal
+/dds xtp survival spectator
+/dds xtp creative off
+```
+
+- `normal`：正常进入目标服后执行普通传送。
+- `spectator`：正常进入目标服后使用 CDA Camera 传送；目标服需开启 `commandCamera`，使用 `/c` 按 Camera 规则恢复位置和游戏模式。
+- `off`：关闭该目标服的 XTP，不影响普通切服。
+
+管理命令需要 `dds-manager.xtp.manage` 或管理员权限。玩家仍需满足现有白名单和服务器准入条件；目标服未配置、目标玩家离线或传送失败时不会自动降级为其他模式。切服成功但传送失败时，不自动切回来源服。命令补全仅包含符合当前准入及目标策略的在线真人玩家，不包含后端假人。
+
+部署时必须限制后端入口仅可信 Velocity 可访问，并正确配置受保护的玩家身份转发。XTP 不使用独立消息签名。DT 的 Camera 玩家选择器可通过匹配的跨服传送功能联动使用。
+
+更多信息见 [XTP 协议与部署说明](docs/CROSS_SERVER_TELEPORT_CONTRACT.md)。
+
+## 聊天与日志
+
+DM 只额外显示跨服切换箭头通知，不额外发送登录或退出通知；子服原版通知保持不变。聊天和审计日志使用代理本地时间，格式为 `yyyy-MM-dd HH:mm:ss`。
 
 ## Tab 显示
 
