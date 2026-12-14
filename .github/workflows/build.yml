@@ -21,6 +21,9 @@ jobs:
           - {velocity: '4.1.0', java: '25'}
           - {velocity: '4.1.1', java: '25'}
           - {velocity: '4.2.0', java: '25'}
+          - {velocity: '4.3.0', java: '25'}
+          - {velocity: '4.3.1', java: '25'}
+          - {velocity: '4.3.2-SNAPSHOT', java: '25'}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +31,15 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: gradle/actions/wrapper-validation@v4
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify (Java 17 target)
         run: ./gradlew clean build --no-daemon --stacktrace -PvelocityVersion=${{ matrix.velocity }} -PjavaToolchainVersion=${{ matrix.java }} -PjavaRelease=17
+      - name: Verify MCDR bridge and complete bundle
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties | tr -d '\r')
+          export DDS_MCDR_PACKAGE="$PWD/build/distributions/DDS-Manager-Bridge-$version.mcdr"
+          python -m unittest discover -s mcdr/tests -p 'test_*.py' -v

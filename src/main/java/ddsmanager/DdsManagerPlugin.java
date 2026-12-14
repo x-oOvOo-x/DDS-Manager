@@ -38,7 +38,7 @@ public final class DdsManagerPlugin {
     private ChatLogService chatLog; private AuditLogService audit; private ManagementTaskService managementTasks;
     private ConfirmationService confirmations; private ChatBridgeService chatBridge; private TabSyncService tabSync;
     private MinimapWorldSyncService minimap; private NetworkPresenceService presence; private ServerSwitchService switcher;
-    private XtpService xtp;
+    private XtpService xtp; private ChatMentionService mentions; private ServerLifecycleService lifecycle;
     private WhitelistTransferService whitelistTransfer; private UnifiedWhitelistService unifiedWhitelist; private VelocityProtocolBridge protocol;
     private volatile String unifiedWhitelistStatus = "Not synchronized"; private volatile boolean unifiedWhitelistHealthy;
     private volatile UnifiedWhitelistService.SyncResult unifiedWhitelistReport;
@@ -61,7 +61,9 @@ public final class DdsManagerPlugin {
         chatBridge = new ChatBridgeService(proxy, sessions, this::config, presence, switcher); tabSync = new TabSyncService(proxy, this::config, presence, logger);
         minimap = new MinimapWorldSyncService(proxy, this::config, new MinimapWorldIdRegistry(dataDirectory, jsonStore, logger)); minimap.registerChannels();
         protocol = new VelocityProtocolBridge(this);
+        lifecycle = new ServerLifecycleService(this); lifecycle.start();
         xtp = new XtpService(this); xtp.register();
+        mentions = new ChatMentionService(this); mentions.start();
         proxy.getEventManager().register(this, new ConnectionListener(this)); proxy.getEventManager().register(this, new ServerSwitchListener(this));
         proxy.getEventManager().register(this, new ChatListener(this)); proxy.getEventManager().register(this, new PluginMessageListener(this));
         CommandManager manager = proxy.getCommandManager(); manager.register(manager.metaBuilder("dds").plugin(this).build(), new DdsCommand(this));
@@ -83,6 +85,8 @@ public final class DdsManagerPlugin {
         // Drain management work first: a queued reload may replace the persistence task or reattach protocol handlers.
         if (managementTasks != null) managementTasks.close();
         if (persistenceTask != null) { persistenceTask.cancel(); persistenceTask = null; }
+        if (lifecycle != null) lifecycle.close();
+        if (mentions != null) mentions.close();
         if (xtp != null) xtp.close();
         if (protocol != null) protocol.close(); if (players != null) players.flushDirty();
         if (chatLog != null) chatLog.close(); if (audit != null) audit.close();
@@ -126,6 +130,8 @@ public final class DdsManagerPlugin {
     public AuditLogService audit() { return audit; } public ManagementTaskService managementTasks() { return managementTasks; } public ConfirmationService confirmations() { return confirmations; }
     public MinimapWorldSyncService minimap() { return minimap; } public NetworkPresenceService presence() { return presence; } public ServerSwitchService switcher() { return switcher; }
     public XtpService xtp() { return xtp; }
+    public ServerLifecycleService lifecycle() { return lifecycle; }
+    public ChatMentionService mentions() { return mentions; }
     public VelocityProtocolBridge protocol() { return protocol; } public WhitelistTransferService whitelistTransfer() { return whitelistTransfer; } public UnifiedWhitelistService unifiedWhitelist() { return unifiedWhitelist; }
     public int writeUnifiedWhitelist() throws IOException { int count = unifiedWhitelist.writeCurrent(config.chat.defaultChannel); unifiedWhitelistStatus = "Wrote " + count + " players"; unifiedWhitelistWritten = count; unifiedWhitelistFailure = null; unifiedWhitelistHealthy = true; return count; }
     public String unifiedWhitelistStatus() { return unifiedWhitelistStatus; } public boolean unifiedWhitelistHealthy() { return unifiedWhitelistHealthy; }

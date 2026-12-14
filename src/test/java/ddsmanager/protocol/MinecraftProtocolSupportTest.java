@@ -10,7 +10,7 @@ final class MinecraftProtocolSupportTest {
             assertTrue(MinecraftProtocolSupport.supports(protocol)); assertTrue(MinecraftProtocolSupport.verified(protocol));
         }
         assertFalse(MinecraftProtocolSupport.supports(476));
-        for (int protocol : new int[]{478, 499, 573, 736, 759, 760, 767, 771, 772, 773, 778}) {
+        for (int protocol : new int[]{478, 499, 573, 736, 759, 760, 767, 771, 772, 773, 778, 779, Integer.MAX_VALUE}) {
             assertTrue(MinecraftProtocolSupport.supports(protocol)); assertFalse(MinecraftProtocolSupport.verified(protocol));
         }
     }

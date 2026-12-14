@@ -38,6 +38,23 @@ final class ConfigServiceTest {
         assertEquals("srv//blue", service.loadForReload().routing.fallbackServer);
     }
 
+    @Test void mentionSettingsRoundTripAndNormalize() throws Exception {
+        ConfigService service = service(LoggerFactory.getLogger("test"));
+        PluginConfig config = service.load();
+        assertTrue(config.chat.mentionEnabled);
+        assertEquals("minecraft:entity.experience_orb.pickup", config.chat.mentionSoundId);
+        config.chat.mentionEnabled = false;
+        config.chat.urgentPitchStart = 1.5f;
+        config.chat.urgentPitchStep = 1f;
+        config.chat.urgentCooldownSeconds = 0;
+        service.save(config);
+        PluginConfig loaded = service.loadForReload();
+        assertFalse(loaded.chat.mentionEnabled);
+        assertEquals(.25f, loaded.chat.urgentPitchStep);
+        assertEquals(1, loaded.chat.urgentCooldownSeconds);
+        String text = Files.readString(dir.resolve("config.json"));
+        for (String key : new String[]{"mentionEnabled", "mentionSound", "mentionTitle", "mentionSoundId", "urgentSoundId", "mentionVolume", "urgentVolume", "mentionPitch", "urgentPitchStart", "urgentPitchStep", "mentionCooldownSeconds", "urgentCooldownSeconds", "urgentRecipientCooldownSeconds", "maxMentions", "maxUrgentMentions", "urgentTitleMillis", "urgentSoundIntervalMillis"}) assertCommented(text, key);
+    }
     @Test void dynamicEntriesAlsoHaveBilingualCommentsAndValuesArePreserved() throws Exception {
         ConfigService service = service(LoggerFactory.getLogger("test"));
         PluginConfig config = service.load();

@@ -126,6 +126,24 @@ class LanguageServiceTest {
         component.children().forEach(child -> result.append(plain(child)));
         return result.toString();
     }
+    @Test void lifecycleNoticeKeysExtendExistingLanguageFiles() throws Exception {
+        Path folder = Files.createDirectories(dataDirectory.resolve("lang"));
+        Files.writeString(folder.resolve("zh_CN.json"), "{\"lifecycle.status.online\":\"旧的自定义状态\"}");
+        PluginConfig config = new PluginConfig();
+        LanguageService language = new LanguageService(dataDirectory, LoggerFactory.getLogger("test"), () -> config);
+        language.reload();
+        config.language.consoleLocale = "zh_CN";
+        assertEquals("旧的自定义状态", language.format(null, "lifecycle.status.online"));
+        assertEquals("运行中", language.format(null, "lifecycle.ui.status.online"));
+        for (String locale : List.of("en_US", "zh_CN", "zh_TW", "de_DE", "fr_FR", "es_ES", "ja_JP", "ko_KR", "ru_RU")) {
+            config.language.consoleLocale = locale;
+            Component notice = language.styled(null, "lifecycle.ui.stop-countdown", "seconds", 30);
+            assertTrue(plain(notice).contains("30"), locale);
+            assertFalse(plain(notice).contains("{seconds}"), locale);
+            assertTrue(parts(notice).stream().anyMatch(part -> NamedTextColor.YELLOW.equals(part.color())), locale);
+        }
+    }
+
     @Test void interpolatesWithoutInterpretingMarkup() {
         assertEquals("Welcome <red>guest</red> to lobby", LanguageService.interpolate("Welcome {player} to {server}", Map.of("player", "<red>guest</red>", "server", "lobby")));
     }

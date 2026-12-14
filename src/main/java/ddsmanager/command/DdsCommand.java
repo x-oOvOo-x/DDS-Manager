@@ -43,6 +43,7 @@ public final class DdsCommand implements SimpleCommand {
             case "xtp" -> xtp(invocation.source(), args);
             case "reload" -> reload(invocation.source());
             case "channel" -> channel(invocation.source(), args);
+            case "mention" -> mention(invocation.source(), args);
             case "seen" -> seen(invocation.source(), args);
             case "player" -> player(invocation.source(), args);
             case "alert" -> alert(invocation.source(), args);
@@ -110,13 +111,20 @@ public final class DdsCommand implements SimpleCommand {
     }
 
     private void server(CommandSource source, String[] args) {
+        if (args.length >= 2 && Set.of("start", "stop", "restart", "cancel", "status", "list").contains(args[1].toLowerCase(Locale.ROOT))) {
+            lifecycleServer(source, args);
+            return;
+        }
         if (!require(source, "dds-manager.server.view")) return;
         if (args.length >= 2) {
             var server = plugin.proxy().getAllServers().stream().filter(s -> s.getServerInfo().getName().equalsIgnoreCase(args[1])).findFirst().orElse(null);
             if (server == null) { source.sendMessage(err(source, "common.server-missing", "server", args[1])); return; }
-            String name = server.getServerInfo().getName(); List<String> groups = groupsForServer(name);
-            source.sendMessage(i(source, "server.details", "server", name, "count", server.getPlayersConnected().size(), "address", server.getServerInfo().getAddress(), "groups", groups,
-                    "fallback", name.equalsIgnoreCase(plugin.config().routing.fallbackServer)));
+            String name = server.getServerInfo().getName();
+            source.sendMessage(serverRow(source, server));
+            source.sendMessage(Component.text(tr(source, "lifecycle.ui.metadata",
+                    "address", server.getServerInfo().getAddress(), "groups", groupsForServer(name),
+                    "fallback", tr(source, name.equalsIgnoreCase(plugin.config().routing.fallbackServer) ? "common.yes" : "common.no")), NamedTextColor.GRAY)
+                    .append(Component.text(" | ", NamedTextColor.DARK_GRAY)).append(bridgeDetail(source, name)));
             if (!server.getPlayersConnected().isEmpty()) {
                 Component line = plugin.language().styled(source, "server.players");
                 for (Player player : server.getPlayersConnected()) line = line.append(link(player.getUsername(), "/dds player " + player.getUsername(), tr(source, "common.player-detail-hover"))).append(Component.space());
@@ -126,13 +134,77 @@ public final class DdsCommand implements SimpleCommand {
         }
         var servers = plugin.proxy().getAllServers().stream().sorted(Comparator.comparing(s -> s.getServerInfo().getName(), String.CASE_INSENSITIVE_ORDER)).toList();
         source.sendMessage(i(source, "server.summary", "count", servers.size(), "players", plugin.proxy().getPlayerCount()));
-        for (var server : servers) {
-            String name = server.getServerInfo().getName(); List<String> groups = groupsForServer(name);
-            String detail = tr(source, "server.hover", "count", server.getPlayersConnected().size(), "groups", groups,
-                    "fallback", name.equalsIgnoreCase(plugin.config().routing.fallbackServer) ? ", fallback" : "");
-            source.sendMessage(Component.text("- ").append(link(name, "/dds server " + name, detail)).append(Component.text(" — ")).append(plugin.language().styled(source, "server.list-item", "players", server.getPlayersConnected().size(),
-                    "groups", groups.isEmpty() ? "" : tr(source, "server.item-groups", "groups", groups),
-                    "fallback", name.equalsIgnoreCase(plugin.config().routing.fallbackServer) ? tr(source, "server.item-fallback") : "")));
+        for (var server : servers) source.sendMessage(serverRow(source, server));
+    }
+
+    private Component serverRow(CommandSource source, com.velocitypowered.api.proxy.server.RegisteredServer server) {
+        String name = server.getServerInfo().getName();
+        int count = server.getPlayersConnected().size();
+        Component detail = Component.text(tr(source, "server.details", "server", name, "count", count,
+                "address", server.getServerInfo().getAddress(), "groups", groupsForServer(name),
+                "fallback", tr(source, name.equalsIgnoreCase(plugin.config().routing.fallbackServer) ? "common.yes" : "common.no")), NamedTextColor.GRAY)
+                .append(Component.newline()).append(bridgeDetail(source, name));
+        Component separator = Component.text(" | ", NamedTextColor.DARK_GRAY);
+        return Component.empty().append(plugin.lifecycle().serverName(name).clickEvent(ClickEvent.runCommand("/dds server " + name))
+                .hoverEvent(HoverEvent.showText(detail))).append(separator)
+                .append(plugin.lifecycle().statusComponent(source, name)).append(separator)
+                .append(Component.text(tr(source, "lifecycle.ui.players", "players", count),
+                        count == 0 ? NamedTextColor.GRAY : NamedTextColor.WHITE));
+    }
+
+    private Component bridgeDetail(CommandSource source, String name) {
+        return Component.text(tr(source, "lifecycle.ui.bridge", "agent",
+                tr(source, plugin.lifecycle().isAgentConnected(name) ? "lifecycle.agent-connected" : "lifecycle.agent-disconnected")), NamedTextColor.GRAY);
+    }
+
+    private void lifecycleServer(CommandSource source, String[] args) {
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if (action.equals("list")) {
+            if (require(source, "dds-manager.server.view")) server(source, new String[]{"server"});
+            return;
+        }
+        if (action.equals("status")) {
+            if (!require(source, "dds-manager.server.view")) return;
+            if (args.length == 2) { server(source, new String[]{"server"}); return; }
+            if (args.length != 3) { source.sendMessage(i(source, "lifecycle.usage-status")); return; }
+            String name = findRegisteredServerName(args[2]);
+            if (name == null) { source.sendMessage(err(source, "common.server-missing", "server", args[2])); return; }
+            var registered = plugin.proxy().getServer(name).orElseThrow();
+            source.sendMessage(serverRow(source, registered));
+            return;
+        }
+        if (!require(source, "dds-manager.server.lifecycle.manage")) return;
+        if (action.equals("start")) {
+            if (args.length != 3) { source.sendMessage(i(source, "lifecycle.usage-start")); return; }
+            String name = findRegisteredServerName(args[2]);
+            if (name == null) { source.sendMessage(err(source, "common.server-missing", "server", args[2])); return; }
+            plugin.lifecycle().requestStart(source, name);
+            return;
+        }
+        if (action.equals("cancel")) {
+            if (args.length != 3) { source.sendMessage(i(source, "lifecycle.usage-cancel")); return; }
+            String name = findRegisteredServerName(args[2]);
+            if (name == null) { source.sendMessage(err(source, "common.server-missing", "server", args[2])); return; }
+            plugin.lifecycle().cancel(source, name);
+            return;
+        }
+        if (action.equals("stop") || action.equals("restart")) {
+            if (args.length < 3 || args.length > 4) {
+                source.sendMessage(i(source, action.equals("stop") ? "lifecycle.usage-stop" : "lifecycle.usage-restart"));
+                return;
+            }
+            String name = findRegisteredServerName(args[2]);
+            if (name == null) { source.sendMessage(err(source, "common.server-missing", "server", args[2])); return; }
+            int seconds = plugin.config().serverLifecycle.defaultCountdownSeconds;
+            if (args.length == 4) {
+                try { seconds = Integer.parseInt(args[3]); }
+                catch (NumberFormatException e) { source.sendMessage(i(source, "lifecycle.invalid-countdown")); return; }
+            }
+            if (seconds < 0 || seconds > 3600) { source.sendMessage(i(source, "lifecycle.invalid-countdown")); return; }
+            String description = tr(source, action.equals("stop") ? "lifecycle.stop-prompt" : "lifecycle.restart-prompt", "server", name);
+            if (!confirmDangerous(source, args, description,
+                    plugin.lifecycle().notice(source, name, action.equals("stop") ? "confirm-stop" : "confirm-restart"))) return;
+            plugin.lifecycle().requestStopOrRestart(source, name, action.equals("restart"), seconds);
         }
     }
 
@@ -149,6 +221,26 @@ public final class DdsCommand implements SimpleCommand {
             source.sendMessage(plugin.unifiedWhitelistHealthy() ? ok(source, "reload.ok") : err(source, "reload.warn"));
             plugin.audit().record(source, "RELOAD", audit);
         });
+    }
+
+    private void mention(CommandSource source, String[] args) {
+        if (!(source instanceof Player player)) { source.sendMessage(plugin.language().error(source, "channel.players-only")); return; }
+        var profile = plugin.sessions().get(player).orElse(null); if (profile == null) return;
+        if (args.length > 1) {
+            String value = args[args.length - 1];
+            if ((!value.equalsIgnoreCase("on") && !value.equalsIgnoreCase("off")) || args.length > 3
+                    || (args.length == 3 && !args[1].equalsIgnoreCase("sound") && !args[1].equalsIgnoreCase("title"))) {
+                source.sendMessage(plugin.language().error(source, "mention.usage")); return;
+            }
+            boolean enabled = value.equalsIgnoreCase("on");
+            if (args.length == 2) profile.mentionEnabled = enabled;
+            else if (args[1].equalsIgnoreCase("sound")) profile.mentionSound = enabled;
+            else profile.mentionTitle = enabled;
+            plugin.players().markDirty(profile);
+        }
+        source.sendMessage(plugin.language().info(source, "mention.settings", Map.of("enabled", tr(source, profile.mentionEnabled ? "common.yes" : "common.no"),
+                "sound", tr(source, profile.mentionSound ? "common.yes" : "common.no"),
+                "title", tr(source, profile.mentionTitle ? "common.yes" : "common.no"))));
     }
 
     private void channel(CommandSource source, String[] args) {
@@ -594,11 +686,17 @@ public final class DdsCommand implements SimpleCommand {
     }
 
     private boolean confirmDangerous(CommandSource source, String[] args, String description) {
+        return confirmDangerous(source, args, description, null);
+    }
+
+    private boolean confirmDangerous(CommandSource source, String[] args, String description, Component display) {
         String command = "dds " + String.join(" ", args); if (plugin.confirmations().consumeApproval(source, command)) return true;
         String token = plugin.confirmations().create(source, command, description);
-        Component prompt = err(source, "confirm.danger", "description", description)
+        Component button = display == null ? plugin.language().styled(source, "confirm.button")
+                : Component.text(tr(source, "confirm.button"), NamedTextColor.RED);
+        Component prompt = (display == null ? err(source, "confirm.danger", "description", description) : display)
                 .append(Component.space())
-                .append(confirmationAction(source, token, plugin.language().styled(source, "confirm.button")
+                .append(confirmationAction(source, token, button
                         .hoverEvent(HoverEvent.showText(plugin.language().styled(source, "confirm.click")))));
         source.sendMessage(prompt);
         plugin.audit().record(source, "CONFIRM_REQUESTED", description); return false;
@@ -635,10 +733,31 @@ public final class DdsCommand implements SimpleCommand {
             if (args.length == 3) return completed(filter(List.of("normal", "spectator", "off"), args[2]));
             return completed(List.of());
         }
+        if (args[0].equalsIgnoreCase("mention") && source instanceof Player) {
+            if (args.length == 2) return completed(filter(List.of("on", "off", "sound", "title"), args[1]));
+            if (args.length == 3 && (args[1].equalsIgnoreCase("sound") || args[1].equalsIgnoreCase("title"))) return completed(filter(List.of("on", "off"), args[2]));
+            return completed(List.of());
+        }
         if (args[0].equalsIgnoreCase("channel") && args.length == 2) return completed(filter(List.of("local", "global"), args[1]));
         if (args[0].equalsIgnoreCase("seen") && args.length == 2) return completed(filter(visibleSeenPlayers(source), args[1]));
         if (args[0].equalsIgnoreCase("player") && args.length == 2 && has(source, "dds-manager.player.view")) return completed(filter(knownPlayers(), args[1]));
-        if (args[0].equalsIgnoreCase("server") && args.length == 2 && has(source, "dds-manager.server.view")) return completed(filter(serverNames(), args[1]));
+        if (args[0].equalsIgnoreCase("server")) {
+            if (args.length == 2) {
+                List<String> options = new ArrayList<>();
+                if (has(source, "dds-manager.server.view")) options.addAll(serverNames());
+                if (has(source, "dds-manager.server.lifecycle.manage")) options.addAll(List.of("start", "stop", "restart", "cancel"));
+                if (has(source, "dds-manager.server.view")) options.addAll(List.of("status", "list"));
+                return completed(filter(options.stream().distinct().toList(), args[1]));
+            }
+            if (args.length == 3 && Set.of("start", "stop", "restart", "cancel", "status").contains(args[1].toLowerCase(Locale.ROOT))) {
+                if (args[1].equalsIgnoreCase("status") && !has(source, "dds-manager.server.view")) return completed(List.of());
+                if (!args[1].equalsIgnoreCase("status") && !has(source, "dds-manager.server.lifecycle.manage")) return completed(List.of());
+                return completed(filter(serverNames(), args[2]));
+            }
+            if (args.length == 4 && (args[1].equalsIgnoreCase("stop") || args[1].equalsIgnoreCase("restart"))
+                    && has(source, "dds-manager.server.lifecycle.manage")) return completed(filter(List.of("0", "30", "60", "120", "300"), args[3]));
+            return completed(List.of());
+        }
         if (args[0].equalsIgnoreCase("ban")) return suggestBan(source, args);
         if (args[0].equalsIgnoreCase("whitelist")) return suggestWhitelist(source, args); if (args[0].equalsIgnoreCase("group")) return suggestGroup(source, args); return completed(List.of());
     }
@@ -673,7 +792,7 @@ public final class DdsCommand implements SimpleCommand {
     }
 
     private List<String> rootSuggestions(CommandSource source) {
-        List<String> values = new ArrayList<>(); if (has(source, "dds-manager.status")) values.add("status"); if (has(source, "dds-manager.server.view")) values.add("server"); if (has(source, "dds-manager.xtp.manage")) values.add("xtp"); if (has(source, "dds-manager.reload")) values.add("reload"); values.add("channel"); values.add("seen"); if (has(source, "dds-manager.player.view")) values.add("player"); if (has(source, "dds-manager.broadcast")) values.add("alert"); if (!banActions(source).isEmpty()) values.add("ban"); if (!whitelistActions(source).isEmpty()) values.add("whitelist"); if (hasAny(source, "dds-manager.group.view", "dds-manager.group.manage")) values.add("group");  return values;
+        List<String> values = new ArrayList<>(); if (has(source, "dds-manager.status")) values.add("status"); if (has(source, "dds-manager.server.view") || has(source, "dds-manager.server.lifecycle.manage")) values.add("server"); if (has(source, "dds-manager.xtp.manage")) values.add("xtp"); if (has(source, "dds-manager.reload")) values.add("reload"); values.add("channel"); if (source instanceof Player) values.add("mention"); values.add("seen"); if (has(source, "dds-manager.player.view")) values.add("player"); if (has(source, "dds-manager.broadcast")) values.add("alert"); if (!banActions(source).isEmpty()) values.add("ban"); if (!whitelistActions(source).isEmpty()) values.add("whitelist"); if (hasAny(source, "dds-manager.group.view", "dds-manager.group.manage")) values.add("group");  return values;
     }
     private List<String> banActions(CommandSource source) {
         List<String> values = new ArrayList<>(); if (hasAny(source, "dds-manager.ban.view", "dds-manager.ban.manage")) { values.add("list"); values.add("check"); } if (has(source, "dds-manager.ban.manage")) { values.add("add"); values.add("remove"); } return values;
