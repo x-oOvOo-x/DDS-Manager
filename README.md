@@ -4,6 +4,10 @@
 
 面向 Java 正版 Velocity 群组服的管理插件。
 
+## 安装
+
+从 [GitHub Releases](https://github.com/x-oOvOo-x/DDS-Manager/releases) 下载发行文件，将 DM JAR 放入 Velocity 的 `plugins/` 目录。需要管理 MCDR 子服时，再将配套 `.mcdr` 原样放入各 MCDR 实例的 `plugins/` 目录，无需解压。双端 ZIP 提供完整安装包。升级前请备份 `plugins/dds-manager/`，然后重启 Velocity。
+
 ## 功能
 
 - UUID 玩家档案、内置管理员、统一 `whitelist.json`、分服/服务器组白名单
@@ -15,6 +19,9 @@
 - 白名单分页、玩家详情、服务器状态等可点击聊天组件
 - Hover 授权来源、点击添加/移除、危险操作单次确认
 - JSON 原子写入与备份恢复、异步日志、管理审计
+- 九种内置语言、全网 UUID 封禁
+- `@` / `@@` 聊天提及与个人提醒设置
+- 可选 MCDR 子服状态、启动、关闭、重启及维护保护
 
 ## 跨服传送（XTP）
 
@@ -40,6 +47,10 @@
 ## 聊天与日志
 
 DM 只额外显示跨服切换箭头通知，不额外发送登录或退出通知；子服原版通知保持不变。聊天和审计日志使用代理本地时间，格式为 `yyyy-MM-dd HH:mm:ss`。
+
+### 聊天提及
+
+`@玩家名` 发送 Action Bar 和经验球提示音；`@@玩家名` 发送屏幕标题及三段升调电子音。仅提醒当前聊天频道可见的在线真人，保留原版聊天，不改变聊天颜色。玩家使用 `/dds mention [on|off]`、`/dds mention sound on|off`、`/dds mention title on|off` 设置个人提醒；管理员可在 `chat` 配置中调整限制并重载。1.19.3 以下客户端仍显示文字提醒，但不播放自定义提醒音，也不提供提及补全。重点提醒受冷却限制时尝试降级为普通提醒，普通提醒仍受自身冷却限制。
 
 ## Tab 显示
 
@@ -181,7 +192,9 @@ DDS Manager 内置九种语言：简体中文 `zh_CN`、繁体中文 `zh_TW`、�
 
 数据写入 `plugins/dds-manager/bans.json`，与玩家资料和白名单分开持久化；损坏或无效文件导致**拒绝新登录**，不会自动以空封禁表覆盖原文件。修复后使用 `/dds reload` 重新加载。封禁命令的显示语言由客户端语言或控制台语言设置决定；登录尚未确定客户端语言时使用配置默认语言。
 
-**兼容边界**：CI 检查稳定版 Velocity 3.4.0、3.5.1、4.0.0、4.1.0、4.1.1、4.2.0；插件字节码目标为 Java 17。CI 通过不代表所有代理/客户端组合的实机运行已经验收。
+## 兼容性
+
+构建矩阵包含 Velocity 3.4.0、3.5.1、4.0.0、4.1.0、4.1.1、4.2.0、4.3.0、4.3.1 及 4.3.2-SNAPSHOT。插件字节码目标为 Java 17；实际运行 Java 版本须满足 Velocity 自身要求。Minecraft 26.4 客户端须使用支持该协议的 Velocity 构建（4.3.2-SNAPSHOT build 54 或后续包含相同支持的版本）。CI 通过不代表所有代理、客户端及后端组合均已实机验证。
 
 ## 白名单快照与可靠性
 
@@ -212,11 +225,19 @@ DDS Manager 内置九种语言：简体中文 `zh_CN`、繁体中文 `zh_TW`、�
 
 危险操作统一使用单次确认：游戏内玩家点击 `[Confirm]`；Velocity 后台控制台会显示可手动输入的 `dds confirm <token>`（不加 `/`），确认令牌有效期两分钟且只能使用一次。确认后仍会检查操作权限。审计日志位于 `logs/audit-YYYY-MM-DD.log`。
 
+## MCDR 子服务器生命周期管理
+
+DM 可通过本机 MCDR Bridge 管理由 MCDR 启动的 Velocity 后端：`/dds server start|stop|restart|cancel|status`。桥接插件仅绑定 `127.0.0.1`，由操作系统动态分配端口，并排除全部已注册子服端口（包括离线子服）；再通过系统临时目录中的发现文件让 MCDR 自动连接；按 MCDR 工作目录中的 `server.properties` 自动匹配 Velocity 后端端口。MCDR 2.14.0+ 必须保持运行，才能在 Minecraft 进程停止后继续接收启动请求。安装时将标准 `.mcdr` 桥接插件放入各 MCDR 实例的 `plugins/` 目录，无需解压。默认启用 `serverLifecycle.enabled`，不需要该功能时可关闭（重启 Velocity 生效）。关闭与重启默认倒计时 60 秒，维护期间拒绝新连接，倒计时结束仍有在线玩家时取消操作。MCDR 启动完成且 Velocity Ping 成功后才发送就绪通知。查看权限为 `dds-manager.server.view`，管理权限为 `dds-manager.server.lifecycle.manage`。
+
+详见 [中文安装说明](mcdr/README_zh_CN.md) / [English guide](mcdr/README.md) 和 [部署与验收说明](docs/SERVER_LIFECYCLE_TEST.zh-CN.md)。
+
 ## 构建与许可
 
 ```bash
 ./gradlew clean build
 ```
+
+构建会生成 Java JAR、标准 MCDR 包和双端测试 ZIP；MCDR 包版本由 `gradle.properties` 自动生成。
 
 项目按 GPL-3.0 分发。第三方许可与上游致谢见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

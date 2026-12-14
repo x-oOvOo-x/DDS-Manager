@@ -1,0 +1,12 @@
+{
+  "id": "dds_manager_bridge",
+  "version": "${version}",
+  "name": "DDS Manager Bridge",
+  "description": "Connects MCDReforged to the local DDS Manager lifecycle controller",
+  "links": {
+    "source": "https://github.com/x-oOvOo-x/DDS-Manager"
+  },
+  "dependencies": {
+    "mcdreforged": ">=2.14.0"
+  }
+}

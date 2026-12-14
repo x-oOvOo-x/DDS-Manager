@@ -9,11 +9,13 @@ public final class PlayerProfile {
     public static final int SCHEMA_VERSION = 3;
     public int schemaVersion = SCHEMA_VERSION;
     public volatile String username = "", uuid = "", lastServer = "", channel = "global";
+    public volatile boolean mentionEnabled = true, mentionSound = true, mentionTitle = true;
     public volatile long lastSeenEpochMs = System.currentTimeMillis();
     public Set<String> accessScopes = new ConcurrentSkipListSet<>(String.CASE_INSENSITIVE_ORDER);
 
     public PlayerProfile snapshot() {
         PlayerProfile copy = new PlayerProfile(); copy.schemaVersion = schemaVersion; copy.uuid = uuid; copy.username = username;
+        copy.mentionEnabled = mentionEnabled; copy.mentionSound = mentionSound; copy.mentionTitle = mentionTitle;
         copy.lastServer = lastServer; copy.channel = channel; copy.lastSeenEpochMs = lastSeenEpochMs;
         if (accessScopes != null) copy.accessScopes.addAll(accessScopes); return copy;
     }

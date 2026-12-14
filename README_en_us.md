@@ -4,6 +4,10 @@
 
 A management plugin for authenticated Java Edition Velocity networks.
 
+## Installation
+
+Download the release files from [GitHub Releases](https://github.com/x-oOvOo-x/DDS-Manager/releases) and place the DM JAR in Velocity's `plugins/` directory. To manage MCDR backends, also place the matching `.mcdr` archive unchanged in each relevant MCDR instance's `plugins/` directory. The complete ZIP contains both plugins and installation guides. Back up `plugins/dds-manager/` before upgrading, then restart Velocity.
+
 ## Features
 
 - UUID-based player profiles, built-in administrators, centralized `whitelist.json`, and per-server / server-group whitelists
@@ -16,6 +20,8 @@ A management plugin for authenticated Java Edition Velocity networks.
 - Hover authorization sources, click-to-add/remove actions, and one-step confirmation for dangerous operations
 - Atomic JSON writes with backup recovery, asynchronous logging, and administrative auditing
 - Nine built-in languages with customizable translations; network-wide UUID bans with login enforcement
+- `@` / `@@` chat mentions with personal notification settings
+- Optional MCDR backend status, start, stop, restart, and maintenance protection
 
 ## Cross-server Teleport (XTP)
 
@@ -41,6 +47,10 @@ See the [XTP protocol and deployment notes](docs/CROSS_SERVER_TELEPORT_CONTRACT.
 ## Chat and Logs
 
 DM adds only cross-server switch arrow notifications, without extra join or leave notices. Native backend notices are unaffected. Chat and audit logs use the proxy's local time in `yyyy-MM-dd HH:mm:ss` format.
+
+### Chat mentions
+
+`@player` sends an action bar and experience pickup sound; `@@player` sends a title and three ascending electronic notes. Mentions respect chat visibility, target online real players only, and never rewrite native chat. Use `/dds mention [on|off]`, `/dds mention sound on|off`, or `/dds mention title on|off`. Administrators can adjust limits in the `chat` configuration and reload. Clients below 1.19.3 still receive text notifications, but not custom mention sounds or completions. Rate-limited urgent mentions may fall back to regular mentions, subject to the regular cooldown.
 
 ## Tab Display
 
@@ -184,7 +194,9 @@ Bans use the authenticated UUID as the unique identifier and remain in effect wh
 
 Bans are stored separately from profiles and the whitelist in `plugins/dds-manager/bans.json`. A malformed or invalid file **blocks new logins** instead of being silently replaced with an empty ban list. After repairing the file, run `/dds reload`. Ban command messages follow the player's client language or the console locale; login-time messages use the configured default language if the client locale is not yet known.
 
-**Compatibility:** CI checks stable Velocity versions `3.4.0`, `3.5.1`, `4.0.0`, `4.1.0`, `4.1.1`, and `4.2.0`. The plugin targets Java 17 bytecode. Passing CI does not establish that every proxy/client combination has been validated on a live server.
+## Compatibility
+
+The build matrix covers Velocity 3.4.0, 3.5.1, 4.0.0, 4.1.0, 4.1.1, 4.2.0, 4.3.0, 4.3.1, and 4.3.2-SNAPSHOT. The plugin targets Java 17 bytecode; run Velocity with its required Java version. Minecraft 26.4 clients require a proxy build supporting that protocol (4.3.2-SNAPSHOT build 54 or a subsequent build containing the same support). CI does not establish runtime validation of every proxy, client, and backend combination.
 
 ## Whitelist Snapshots and Reliability
 
@@ -215,11 +227,21 @@ Administrative tasks re-check player connection and permissions immediately befo
 
 Dangerous operations require a single-use confirmation. Players click `[Confirm]` in-game; the Velocity proxy console displays a command that can be typed as `dds confirm <token>` (without `/`). Tokens expire after two minutes and can be used only once. Permissions are rechecked at confirmation time. Audit logs are stored in `logs/audit-YYYY-MM-DD.log`.
 
+## MCDR Backend Lifecycle
+
+Manage local MCDReforged backends with `/dds server start|stop|restart|cancel|status`. Install the optional packed `.mcdr` in each MCDR instance; keep the archive intact. MCDReforged 2.14.0+ and Velocity must run on the same host, normally under the same OS account. The bridge uses loopback only, discovers its dynamic port automatically, and matches the backend by its registered port. MCDR must remain running when Minecraft stops.
+
+The bridge is enabled by default via `serverLifecycle.enabled`; changing the flag requires a Velocity restart. Stop/restart defaults to a 60-second countdown, denies new connections during maintenance, and aborts if players remain when the countdown ends. Readiness requires the MCDR startup event and a successful Velocity ping. Status access requires `dds-manager.server.view`; lifecycle management requires `dds-manager.server.lifecycle.manage`.
+
+See the [installation guide](mcdr/README.md) and [deployment and acceptance guide](docs/SERVER_LIFECYCLE_TEST.md).
+
 ## Build and License
 
 ```bash
 ./gradlew clean build
 ```
+
+The build produces the Java JAR, the packed MCDR plugin and a complete test ZIP. The bridge version is generated from `gradle.properties`.
 
 DDS Manager is distributed under GPL-3.0. Third-party licenses and upstream acknowledgements are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

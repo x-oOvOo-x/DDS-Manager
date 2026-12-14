@@ -72,7 +72,9 @@ tasks.register('verifyDistribution') {
         def zip = new java.util.zip.ZipFile(shadowJar.archiveFile.get().asFile)
         try {
             def metadata = zip.getEntry('velocity-plugin.json'); if (metadata == null) throw new GradleException('Missing velocity-plugin.json')
-            def text = zip.getInputStream(metadata).getText('UTF-8'); if (!text.contains('dds-manager')) throw new GradleException('DDS Manager metadata missing')
+            def pluginMetadata = new groovy.json.JsonSlurper().parseText(zip.getInputStream(metadata).getText('UTF-8'))
+            if (pluginMetadata.id != 'dds-manager' || pluginMetadata.version != project.version.toString())
+                throw new GradleException('DDS Manager metadata/version mismatch')
             if (zip.getEntry('ddsmanager/protocol/VelocityProtocolBridge.class') == null) throw new GradleException('Lightweight protocol bridge missing')
             if (zip.entries().any { it.name.startsWith('com/github/retrooper/packetevents/') || it.name.startsWith('io/github/retrooper/packetevents/') })
                 throw new GradleException('PacketEvents must not be embedded')
@@ -84,4 +86,54 @@ tasks.register('verifyDistribution') {
 }
 
 jar { archiveClassifier = 'plain' }
-build.dependsOn shadowJar, verifyDistribution
+
+def mcdrVersion = project.version.toString()
+def mcdrArchiveName = "DDS-Manager-Bridge-${mcdrVersion}.mcdr"
+def mcdrArchivePath = layout.buildDirectory.file("distributions/${mcdrArchiveName}")
+tasks.register('mcdrPackage', Zip) {
+    archiveFileName = mcdrArchiveName
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    inputs.property('pluginVersion', mcdrVersion)
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    filteringCharset = 'UTF-8'
+    from('mcdr') {
+        include 'mcdreforged.plugin.json', 'dds_manager_bridge/**/*.py', 'README.md', 'README_zh_CN.md'
+        filesMatching('mcdreforged.plugin.json') { expand(version: mcdrVersion) }
+    }
+    from('LICENSE')
+}
+
+tasks.register('verifyMcdrDistribution') {
+    dependsOn 'mcdrPackage'
+    inputs.file(mcdrArchivePath)
+    doLast {
+        new java.util.zip.ZipFile(mcdrArchivePath.get().asFile).withCloseable { zip ->
+            def metadata = zip.getEntry('mcdreforged.plugin.json')
+            if (metadata == null) throw new GradleException('Missing MCDR metadata')
+            def plugin = new groovy.json.JsonSlurper().parseText(zip.getInputStream(metadata).getText('UTF-8'))
+            if (plugin.id != 'dds_manager_bridge' || plugin.version != mcdrVersion ||
+                    plugin.dependencies?.mcdreforged != '>=2.14.0')
+                throw new GradleException('MCDR metadata/version mismatch')
+            def required = ['mcdreforged.plugin.json', 'dds_manager_bridge/__init__.py', 'README.md', 'README_zh_CN.md', 'LICENSE'] as Set
+            def entries = zip.entries().findAll { !it.directory }.collect { it.name }
+            if (entries.toSet() != required || entries.size() != required.size())
+                throw new GradleException("Unexpected MCDR archive inventory: ${entries}")
+        }
+    }
+}
+
+tasks.register('testBundle', Zip) {
+    dependsOn 'shadowJar', 'verifyMcdrDistribution'
+    archiveFileName = "DDS-Manager-${project.version}-test.zip"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    // Explicit task dependencies above; use task-independent file paths to avoid self-dependencies.
+    from(layout.buildDirectory.file("libs/DDS-Manager-${mcdrVersion}.jar")) { into('velocity/plugins') }
+    from(mcdrArchivePath) { into('mcdr/plugins') }
+    from('LICENSE', 'THIRD_PARTY_NOTICES.md')
+    from('LICENSES') { into('LICENSES') }
+    from(['mcdr/README.md', 'mcdr/README_zh_CN.md',
+          'docs/SERVER_LIFECYCLE_TEST.md', 'docs/SERVER_LIFECYCLE_TEST.zh-CN.md']) { into('docs') }
+}
+
+build.dependsOn shadowJar, verifyDistribution, verifyMcdrDistribution, testBundle

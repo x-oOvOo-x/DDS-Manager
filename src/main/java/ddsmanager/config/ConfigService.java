@@ -78,8 +78,31 @@ public final class ConfigService {
         comment(s, 2, "目标服务器传送策略：NORMAL 普通 TP，SPECTATOR Camera TP；未配置不提供跨服传送", "NORMAL: regular TP; SPECTATOR: Camera TP; unlisted targets unavailable for XTP"); stringMap(s, 2, "destinations", policies, "服务器 %s 的传送策略", "Teleport policy for server %s", false);
         line(s, 1, "},");
 
+        comment(s, 1, "MCDR 子服务器生命周期管理；仅监听本机回环地址", "MCDR backend lifecycle management; loopback only"); line(s, 1, "\"serverLifecycle\": {");
+        comment(s, 2, "是否启用本机 MCDR 管理桥接", "Enable the local MCDR management bridge"); value(s, 2, "enabled", c.serverLifecycle.enabled, true);
+        comment(s, 2, "服务端启动超时，单位秒", "Backend startup timeout in seconds"); value(s, 2, "startupTimeoutSeconds", c.serverLifecycle.startupTimeoutSeconds, true);
+        comment(s, 2, "关闭/重启默认倒计时，单位秒；0 表示立即执行", "Default stop/restart countdown in seconds; 0 means immediate"); value(s, 2, "defaultCountdownSeconds", c.serverLifecycle.defaultCountdownSeconds, false);
+        line(s, 1, "},");
+
         comment(s, 1, "聊天设置；同服原生聊天保持子服原样，DDS 不追加服务器标签", "Chat settings; native same-server chat stays unchanged without DDS server labels"); line(s, 1, "\"chat\": {");
-        comment(s, 2, "新玩家默认聊天频道，可选 local 或 global", "Default chat channel for new players: local or global"); value(s, 2, "defaultChannel", c.chat.defaultChannel, false); line(s, 1, "},");
+        comment(s, 2, "新玩家默认聊天频道，可选 local 或 global", "Default chat channel for new players: local or global"); value(s, 2, "defaultChannel", c.chat.defaultChannel, true);
+        comment(s, 2, "启用聊天 @ 和 @@ 提醒", "Enable chat @ and @@ mentions"); value(s, 2, "mentionEnabled", c.chat.mentionEnabled, true);
+        comment(s, 2, "启用提及提示音", "Enable mention sounds"); value(s, 2, "mentionSound", c.chat.mentionSound, true);
+        comment(s, 2, "重点提及使用屏幕标题", "Use screen titles for urgent mentions"); value(s, 2, "mentionTitle", c.chat.mentionTitle, true);
+        comment(s, 2, "普通提及音效资源位置", "Regular mention sound resource location"); value(s, 2, "mentionSoundId", c.chat.mentionSoundId, true);
+        comment(s, 2, "重点提及音效资源位置", "Urgent mention sound resource location"); value(s, 2, "urgentSoundId", c.chat.urgentSoundId, true);
+        comment(s, 2, "普通提示音音量", "Regular mention sound volume"); value(s, 2, "mentionVolume", c.chat.mentionVolume, true);
+        comment(s, 2, "重点提示音音量", "Urgent mention sound volume"); value(s, 2, "urgentVolume", c.chat.urgentVolume, true);
+        comment(s, 2, "普通提示音音调", "Regular mention sound pitch"); value(s, 2, "mentionPitch", c.chat.mentionPitch, true);
+        comment(s, 2, "重点提示音初始音调", "Initial urgent mention pitch"); value(s, 2, "urgentPitchStart", c.chat.urgentPitchStart, true);
+        comment(s, 2, "重点提示音每次增加音调", "Urgent mention pitch increment"); value(s, 2, "urgentPitchStep", c.chat.urgentPitchStep, true);
+        comment(s, 2, "普通提及冷却（秒）", "Regular mention cooldown in seconds"); value(s, 2, "mentionCooldownSeconds", c.chat.mentionCooldownSeconds, true);
+        comment(s, 2, "重点提及同一发送者冷却（秒）", "Urgent mention cooldown per sender in seconds"); value(s, 2, "urgentCooldownSeconds", c.chat.urgentCooldownSeconds, true);
+        comment(s, 2, "接收者重点提及全局冷却（秒）", "Urgent mention cooldown per recipient in seconds"); value(s, 2, "urgentRecipientCooldownSeconds", c.chat.urgentRecipientCooldownSeconds, true);
+        comment(s, 2, "每条消息最多提醒人数", "Maximum recipients per message"); value(s, 2, "maxMentions", c.chat.maxMentions, true);
+        comment(s, 2, "每条消息最多重点提醒人数", "Maximum urgent recipients per message"); value(s, 2, "maxUrgentMentions", c.chat.maxUrgentMentions, true);
+        comment(s, 2, "重点标题停留毫秒数", "Urgent title stay duration in milliseconds"); value(s, 2, "urgentTitleMillis", c.chat.urgentTitleMillis, true);
+        comment(s, 2, "重点电子音间隔毫秒数", "Urgent sound interval in milliseconds"); value(s, 2, "urgentSoundIntervalMillis", c.chat.urgentSoundIntervalMillis, false); line(s, 1, "},");
 
         comment(s, 1, "跨服显示与服务器标签设置", "Cross-server display and server label settings"); line(s, 1, "\"presence\": {");
         comment(s, 2, "是否显示玩家切换服务器的提示", "Show notifications when players switch servers"); value(s, 2, "showServerSwitches", c.presence.showServerSwitches, true);
@@ -141,6 +164,11 @@ public final class ConfigService {
         if (c.features == null) w.add("$.features: 缺失或为 null，已恢复默认值");
         if (c.language == null) w.add("$.language: 缺失或为 null，已恢复默认值");
         if (c.routing == null) w.add("$.routing: 缺失或为 null，已恢复默认值");
+        if (c.serverLifecycle == null) w.add("$.serverLifecycle: 缺失或为 null，已恢复默认值");
+        else {
+            if (c.serverLifecycle.startupTimeoutSeconds < 30 || c.serverLifecycle.startupTimeoutSeconds > 1800) w.add("$.serverLifecycle.startupTimeoutSeconds: 必须在 30-1800 之间，已修正");
+            if (c.serverLifecycle.defaultCountdownSeconds < 0 || c.serverLifecycle.defaultCountdownSeconds > 3600) w.add("$.serverLifecycle.defaultCountdownSeconds: 必须在 0-3600 之间，已修正");
+        }
         if (c.crossServerTeleport == null) w.add("$.crossServerTeleport: 缺失或为 null，已恢复安全默认值");
         else if (c.crossServerTeleport.destinations != null)
             c.crossServerTeleport.destinations.forEach((name, policy) -> {

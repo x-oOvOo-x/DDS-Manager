@@ -66,7 +66,13 @@ public final class ConnectionListener {
     public void onServerPreConnect(ServerPreConnectEvent event) {
         if (!event.getResult().isAllowed()) return; Player player = event.getPlayer(); var profile = plugin.sessions().get(player).orElse(null);
         if (profile == null) { event.setResult(ServerPreConnectEvent.ServerResult.denied()); return; }
-        var target = event.getResult().getServer().orElse(event.getOriginalServer()); String targetName = target.getServerInfo().getName(); var decision = plugin.access().evaluate(player, profile, targetName);
+        var target = event.getResult().getServer().orElse(event.getOriginalServer()); String targetName = target.getServerInfo().getName();
+        if (plugin.lifecycle().isMaintenance(targetName)) {
+            event.setResult(ServerPreConnectEvent.ServerResult.denied());
+            player.sendMessage(plugin.language().error(player, "lifecycle.maintenance", "server", targetName));
+            return;
+        }
+        var decision = plugin.access().evaluate(player, profile, targetName);
         if (!decision.allowed()) { event.setResult(ServerPreConnectEvent.ServerResult.denied()); player.sendMessage(plugin.language().error(player, "connection.server-denied", "server", targetName)); return; }
         plugin.presence().expectServer(player, targetName); plugin.protocol().settleTabViewer(player); plugin.protocol().attach(player);
     }

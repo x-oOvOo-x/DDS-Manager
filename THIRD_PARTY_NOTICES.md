@@ -7,7 +7,7 @@ plusls 是 lls-manager 的作者，也是 DDS Manager 的重大、奠基贡献�
 - Author: https://github.com/plusls
 - Project: https://github.com/plusls/lls-manager
 
-lls-manager 不是 DDS Manager 的运行依赖，也未被打包。上游仓库未附带明确软件许可证，因此 DDS 保留功能与产品层面的传承，并以独立代码完成重构。技术核查记录由维护者保存于内部开发审计资料；“重大贡献者”是对奠基工作的署名和感谢，不表示 plusls 对 DDS 当前代码或发行版本负责。
+lls-manager 不是 DDS Manager 的运行依赖，也未被打包。上游仓库未附带明确软件许可证，因此 DDS 保留功能与产品层面的传承，并以独立代码完成重构。技术核查记录由项目维护；“重大贡献者”是对奠基工作的署名和感谢，不表示 plusls 对 DDS 当前代码或发行版本负责。
 
 ## Localization contribution — JonathanJourdan
 
